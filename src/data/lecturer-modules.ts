@@ -16,11 +16,6 @@ export const LECTURER_MODULE_OPTIONS = [
   { id: "mod-se", code: "COU 07505", name: "Software Engineering" },
   { id: "mod-dsp", code: "COU 07506", name: "Digital Signal Processing" },
   {
-    id: "mod-electrical",
-    code: "EEU 07518",
-    name: "Principles of Electrical Machine",
-  },
-  {
     id: "mod-hci",
     code: "COU 07507",
     name: "Human computer interface and Interactive Devices Design",
