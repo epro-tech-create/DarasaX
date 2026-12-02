@@ -208,7 +208,8 @@ export type PublishMaterialInput = {
   streamId?: ClassStreamId | "all";
   uploadedBy: string;
   role: StaffRole;
-  file: File;
+  file?: File;
+  body?: string;
 };
 
 export type UpdateMaterialInput = {
@@ -279,7 +280,8 @@ export function useMaterialsStore({ enabled = true }: { enabled?: boolean } = {}
     const id = `up-${crypto.randomUUID()}`;
     const streamId = input.streamId === "all" ? null : (input.streamId ?? null);
     if (!user) throw new Error("Sign in to upload files.");
-    const { path, fingerprint } = await uploadFile(input.file, streamId, id, input.moduleId);
+    if (!input.file && (input.kind !== "assignment" || !input.body?.trim())) throw new Error("Add an assignment description or attach a file.");
+    const uploaded = input.file ? await uploadFile(input.file, streamId, id, input.moduleId) : null;
 
     const { data, error } = await supabase
       .from("materials")
@@ -295,19 +297,20 @@ export function useMaterialsStore({ enabled = true }: { enabled?: boolean } = {}
         uploaded_by: input.uploadedBy,
         uploaded_by_id: user?.id ?? null,
         role: input.role,
-        file_path: path,
-        file_name: input.file.name,
-        file_fingerprint: fingerprint,
-        mime_type: input.file.type || "application/octet-stream",
-        size_bytes: input.file.size,
-        size_label: formatFileSize(input.file.size),
+        file_path: uploaded?.path ?? null,
+        file_name: input.file?.name ?? null,
+        file_fingerprint: uploaded?.fingerprint ?? null,
+        mime_type: input.file?.type || null,
+        size_bytes: input.file?.size ?? null,
+        size_label: input.file ? formatFileSize(input.file.size) : null,
+        body: input.body?.trim() || null,
         downloads: 0,
       })
       .select("*")
       .single();
 
     if (error) {
-      await fileAction({ action: "discard", materialId: id, path }).catch(() => null);
+      if (uploaded) await fileAction({ action: "discard", materialId: id, path: uploaded.path }).catch(() => null);
       if (error.code === "23505") throw new Error("This filename or file has already been uploaded. Check the Library before uploading again.");
       throw error;
     }

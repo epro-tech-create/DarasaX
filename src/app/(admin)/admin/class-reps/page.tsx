@@ -144,7 +144,7 @@ export default function AdminClassRepsPage() {
           hint={
             streamsWithoutCr.length
               ? streamsWithoutCr.map((s) => s.label).join(", ")
-              : translateUI("All classes have two CRs")
+              : translateUI("Every class has at least one CR")
           }
           icon={GraduationCap}
           tone={streamsWithoutCr.length ? "warning" : "success"}
@@ -211,7 +211,7 @@ export default function AdminClassRepsPage() {
         title={translateUI(editing ? "Edit class rep" : "Add class rep")}
         description={
           translateUI(editing
-            ? "Update CR details. Each class supports two active representatives; neither replaces the other."
+            ? "Update CR details. Each class can have any number of active representatives."
             : "Appoint an existing verified student using their registered email. They keep the same login.")
         }
       >

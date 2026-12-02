@@ -70,7 +70,7 @@ export default function AssignmentDetailPage() {
           </p>
         </section>
 
-        {assignment.material && <><MaterialUploadCard item={assignment.material} /><StudentSubmission key={assignment.material.id} assignment={assignment.material} /></>}
+        {assignment.material?.filePath && <><MaterialUploadCard item={assignment.material} /><StudentSubmission key={assignment.material.id} assignment={assignment.material} /></>}
 
         {assignment.attachedFiles.length > 0 ? (
           <section>

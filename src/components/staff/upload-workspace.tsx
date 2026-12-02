@@ -38,6 +38,8 @@ export function UploadWorkspace({ title, description, defaultKind = "notes", upl
   const streamId = selectedStream === "all" && canTargetAll ? "all" : recipientStreams.some(stream => stream.id === selectedStream) ? selectedStream : recipientStreams[0]?.id;
   const [dueAt, setDueAt] = useState("");
   const [onlineSubmission, setOnlineSubmission] = useState(false);
+  const [assignmentTitle, setAssignmentTitle] = useState("");
+  const [assignmentDescription, setAssignmentDescription] = useState("");
   const [files, setFiles] = useState<QueuedFile[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
@@ -57,15 +59,23 @@ export function UploadWorkspace({ title, description, defaultKind = "notes", upl
   }
 
   async function handlePublish() {
-    if (busy.current || !pending.length) return;
+    const textOnlyAssignment = kind === "assignment" && !pending.length && Boolean(assignmentTitle.trim() && assignmentDescription.trim());
+    if (busy.current || (!pending.length && !textOnlyAssignment)) return;
     if (!streamId || !classesReady || classesError) { setError("Choose an available teaching class."); return; }
     if (!moduleId || !catalog.some(module => module.id === moduleId)) { setError("Select a module you teach."); return; }
     if (pending.some(item => !item.title.trim())) { setError("Enter a title for every file."); return; }
     busy.current = true; setPublishing(true); onBusyChange?.(true); setError("");
     try {
+      if (textOnlyAssignment) {
+        await publish({ title: assignmentTitle.trim(), body: assignmentDescription.trim(), kind, onlineSubmission, moduleId, streamId, uploadedBy, role,
+          dueAt: dueAt ? new Date(dueAt).toISOString() : undefined });
+        setAssignmentTitle(""); setAssignmentDescription("");
+        return;
+      }
       await publishBatch(pending, item => publish({
         onlineSubmission: kind === "assignment" && onlineSubmission,
         title: item.title.trim(), file: item.file, kind, moduleId, streamId, uploadedBy, role,
+        body: kind === "assignment" ? assignmentDescription.trim() : undefined,
         dueAt: kind === "assignment" && dueAt ? new Date(dueAt).toISOString() : undefined,
       }, { deferRefresh: true }), (index, state, message) => {
         const id = pending[index].id;
@@ -101,6 +111,10 @@ export function UploadWorkspace({ title, description, defaultKind = "notes", upl
         </select>
       </label>
     </div>
+    {kind === "assignment" && <div className="space-y-3 rounded-xl border border-border p-3">
+      {!pending.length && <label className="block space-y-1.5"><span className="text-xs font-medium">{t("Assignment title")}</span><input maxLength={200} value={assignmentTitle} disabled={publishing} onChange={e => setAssignmentTitle(e.target.value)} className={control} /></label>}
+      <label className="block space-y-1.5"><span className="text-xs font-medium">{t("Assignment description")}</span><textarea maxLength={10000} rows={5} value={assignmentDescription} disabled={publishing} onChange={e => setAssignmentDescription(e.target.value)} className="focus-ring w-full rounded-xl border border-border bg-background p-3 text-sm" placeholder={t("Write the assignment instructions here...")} /></label>
+    </div>}
     {kind === "assignment" && <label className="block space-y-1.5"><span className="text-xs font-medium">{t("Assignment deadline (optional)")}</span>
       <input type="datetime-local" value={dueAt} disabled={publishing} onChange={event => setDueAt(event.target.value)} className={control} />
     </label>}
@@ -126,7 +140,7 @@ export function UploadWorkspace({ title, description, defaultKind = "notes", upl
     </ul>}
     {error && <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">{t(error)}</p>}
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" onClick={() => void handlePublish()} disabled={publishing || !pending.length || pending.some(item => !item.title.trim()) || !catalog.length}>
+      <Button type="button" onClick={() => void handlePublish()} disabled={publishing || (!pending.length && !(kind === "assignment" && assignmentTitle.trim() && assignmentDescription.trim())) || pending.some(item => !item.title.trim()) || !catalog.length}>
         <FileUp className="h-4 w-4" />{t(publishing ? "Publishing…" : files.some(item => item.state === "failed") ? "Retry failed uploads" : "Publish to students")}
       </Button>
       <Button type="button" variant="outline" disabled={publishing || !files.length} onClick={() => { setFiles([]); setError(""); }}>{t("Clear")}</Button>

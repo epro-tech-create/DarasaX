@@ -320,7 +320,7 @@ export function useAdminPeopleStore({ rosterOnly = false }: { rosterOnly?: boole
       contact_phone: input.phone?.trim() || null,
       account_status: input.status ?? "active",
     });
-    if (error || !data) throw new Error("Could not appoint CR. Confirm the student has a verified account and this class has fewer than two active representatives.");
+    if (error || !data) throw new Error("Could not appoint CR. Confirm the student has a verified account and the class is available.");
     invalidateQueries("people");
     const account = toClassRep(data);
     setClassReps((previous) => [account, ...previous.filter((entry) => entry.id !== account.id)]);
