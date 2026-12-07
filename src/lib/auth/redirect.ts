@@ -1,5 +1,5 @@
 const STUDENT_ROUTES = [
-  "/dashboard", "/modules", "/assignments", "/timetable", "/past-papers",
+  "/dashboard", "/modules", "/assignments", "/timetable", "/exams", "/past-papers",
   "/announcements", "/ask", "/missed", "/profile", "/settings", "/messages", "/mbunge",
 ];
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { Ellipsis, UserRound, Settings, LifeBuoy, ClipboardList, Users, Megaphone, CalendarDays, BookOpen, ShieldCheck, FileText, LockKeyhole } from "lucide-react";
+import { Ellipsis, UserRound, Settings, LifeBuoy, ClipboardList, Users, Megaphone, CalendarDays, BookOpen, ShieldCheck, FileText, LockKeyhole, GraduationCap } from "lucide-react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { useTranslate } from "@/components/providers/language-provider";
 
@@ -41,7 +41,7 @@ export function MoreMenu({ profileHref, settingsHref, helpdeskHref, assignmentsH
       </button>
       {open ? <div id={panelId} className="absolute right-0 top-full z-50 mt-2 max-h-[70dvh] w-60 overflow-y-auto rounded-xl border border-border bg-card p-2 text-foreground shadow-xl">
         <nav aria-label={t("More options")} onClick={() => setOpen(false)}>
-          {mbungeTools && <div className="mb-1 border-b border-border pb-1"><p className="px-3 py-2 text-xs font-semibold text-muted-foreground">{t("Mbunge tools")}</p><Link href="/mbunge/announcements" className={linkClass}><Megaphone className="h-4 w-4" />{t("Manage announcements")}</Link><Link href="/mbunge/students" className={linkClass}><Users className="h-4 w-4" />{t("Student list")}</Link><Link href="/mbunge/timetable" className={linkClass}><CalendarDays className="h-4 w-4" />{t("Manage timetable")}</Link><Link href="/mbunge/materials" className={linkClass}><BookOpen className="h-4 w-4" />{t("Class library")}</Link></div>}
+          {mbungeTools && <div className="mb-1 border-b border-border pb-1"><p className="px-3 py-2 text-xs font-semibold text-muted-foreground">{t("Mbunge tools")}</p><Link href="/mbunge/announcements" className={linkClass}><Megaphone className="h-4 w-4" />{t("Manage announcements")}</Link><Link href="/mbunge/students" className={linkClass}><Users className="h-4 w-4" />{t("Student list")}</Link><Link href="/mbunge/timetable" className={linkClass}><CalendarDays className="h-4 w-4" />{t("Manage timetable")}</Link><Link prefetch={false} href="/mbunge/exams" className={linkClass}><GraduationCap className="h-4 w-4" />{t("Manage exams")}</Link><Link href="/mbunge/materials" className={linkClass}><BookOpen className="h-4 w-4" />{t("Class library")}</Link></div>}
           {assignmentsHref ? <Link href={assignmentsHref} className={linkClass}><ClipboardList className="h-4 w-4" aria-hidden />{t("Assignments")}</Link> : null}
           <Link href={helpdeskHref} className={linkClass}><LifeBuoy className="h-4 w-4" aria-hidden />{t("Helpdesk")}</Link>
           {profileHref ? <Link href={profileHref} className={linkClass}><UserRound className="h-4 w-4" aria-hidden />{t("Personal Profile")}</Link> : null}

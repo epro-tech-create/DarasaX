@@ -11,11 +11,12 @@ import { modules } from "@/data/mock";
 import { LiveNextClass } from "@/components/dashboard/live-next-class";
 import { getGreeting } from "@/lib/utils";
 import { getDashboardTimetable } from "@/lib/auth/dashboard-timetable";
+import { getDashboardExams } from "@/lib/auth/dashboard-exams";
 
 export default async function DashboardPage() {
   const now = new Date();
   const initialNow = now.getTime();
-  const timetable = await getDashboardTimetable(now);
+  const [timetable, exams] = await Promise.all([getDashboardTimetable(now), getDashboardExams(now)]);
 
   return (
     <div className="space-y-6 sm:space-y-7">
@@ -25,16 +26,16 @@ export default async function DashboardPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <DashboardAssignmentStatCard />
-        <AcademicCountdownStatCard initialNow={initialNow} />
+        <AcademicCountdownStatCard initialNow={initialNow} exams={exams} />
         <StatCard label="Modules" value={`${modules.length}`} href="/modules" />
       </div>
+
+      <ExamCountdown initialNow={initialNow} exams={exams} />
 
       <div className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
         <ComingUp />
         <StudyChart />
       </div>
-
-      <ExamCountdown initialNow={initialNow} />
     </div>
   );
 }

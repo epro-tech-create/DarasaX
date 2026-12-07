@@ -31,20 +31,42 @@ assert.equal(formatCountdownParts(-1000).totalSeconds, 0);
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const component = {};
+const schedule = {};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/exam-schedule.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, { exports: schedule });
 const text = Object.assign(value => value, { locale: 'en-GB' });
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/components/dashboard/exam-countdown.tsx', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText, { exports: component, require: name => ({
   '@/lib/school': exportsForTest,
+  '@/lib/exam-schedule': schedule,
   '@/components/providers/language-provider': { useTranslate: () => text },
   '@/components/dashboard/next-class-card': { StatCard: () => null },
 }[name] ?? require(name)) });
-const render = initialNow => renderToStaticMarkup(React.createElement(component.ExamCountdown, { initialNow }));
+const render = (initialNow, exams = []) => renderToStaticMarkup(React.createElement(component.ExamCountdown, { initialNow, exams }));
 const openingHtml = render(opening.getTime() - 86400000);
 assert.match(openingHtml, /School opening/); assert.match(openingHtml, /26 October 2026/);
 assert.doesNotMatch(openingHtml, /Exam countdown|planner/);
 const testHtml = render(opening.getTime());
 assert.match(testHtml, /Exam countdown/); assert.match(testHtml, /7 December 2026/); assert.match(testHtml, /Week 7/);
 assert.doesNotMatch(testHtml, /School opening|planner/);
-assert.match(render(test.getTime()), /Test 1 period has started/);
+assert.match(render(test.getTime()), /No upcoming exams scheduled/);
+assert.match(render(test.getTime(), null), /Exam schedule unavailable/);
+assert.equal(schedule.examStartFromTanzania('2026-12-07T09:00'), '2026-12-07T06:00:00.000Z');
+assert.equal(schedule.examStartFromTanzania('2026-02-30T09:00'), null);
+assert.equal(schedule.examStartInput('2026-12-07T06:00:00.000Z'), '2026-12-07T09:00');
+const exams = [
+  { title: 'Data Structures', starts_at: '2026-12-07T06:00:00Z', venue: 'Room B3' },
+  { title: 'Digital Signals', starts_at: '2026-12-07T11:00:00Z', venue: null },
+];
+const firstStart = Date.parse(exams[0].starts_at);
+const nextExam = render(firstStart - 1000, exams);
+assert.match(nextExam, /Next exam/);
+assert.match(nextExam, /Data Structures/);
+assert.match(nextExam, /09:00 EAT/);
+assert.match(nextExam, /Room B3/);
+assert.match(render(firstStart, exams), /Digital Signals/);
+assert.doesNotMatch(render(firstStart, exams), /Data Structures/);
+assert.match(render(Date.parse(exams[1].starts_at), exams), /No upcoming exams scheduled/);
 console.log('Passed Tanzania-time opening/Test 1 boundaries, week-7 timing, no annual rollover, and elapsed countdown checks.');

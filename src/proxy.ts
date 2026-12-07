@@ -25,6 +25,7 @@ function isStudentProtected(pathname: string) {
     "/modules",
     "/assignments",
     "/timetable",
+    "/exams",
     "/past-papers",
     "/announcements",
     "/planner",
@@ -48,7 +49,8 @@ function isStudentProtected(pathname: string) {
 function isStudentWorkspacePath(pathname: string) {
   const roots = [
     "/dashboard", "/messages", "/mbunge", "/modules", "/assignments",
-    "/timetable", "/past-papers", "/announcements", "/planner", "/ask",
+    "/timetable",
+    "/exams", "/past-papers", "/announcements", "/planner", "/ask",
     "/missed", "/profile", "/settings", "/helpdesk",
   ];
   return roots.some((root) => pathname === root || pathname.startsWith(`${root}/`));

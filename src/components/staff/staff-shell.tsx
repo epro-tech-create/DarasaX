@@ -42,6 +42,7 @@ const adminNav: StaffNavItem[] = [
   { href: "/admin/topics", label: "Topics", icon: ListOrdered },
   { href: "/admin/materials", label: "Library", icon: BookOpen },
   { href: "/admin/timetable", label: "Timetable", icon: CalendarDays },
+  { href: "/admin/exams", label: "Exams", icon: GraduationCap },
   { href: "/admin/students", label: "Students", icon: Users },
   { href: "/admin/class-reps", label: "Class reps", icon: GraduationCap },
   { href: "/admin/mbunge", label: "Mbunge", icon: Users },
@@ -58,6 +59,7 @@ const crNav: StaffNavItem[] = [
   { href: "/cr/topics", label: "Topics", icon: ListOrdered },
   { href: "/cr/materials", label: "Library", icon: BookOpen },
   { href: "/cr/timetable", label: "Timetable", icon: CalendarDays },
+  { href: "/cr/exams", label: "Exams", icon: GraduationCap },
   { href: "/cr/members", label: "Members", icon: Users },
 ];
 

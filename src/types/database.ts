@@ -42,6 +42,12 @@ export type Database = {
         Update: { file_path?: string; file_name?: string };
         Relationships: [];
       };
+      exam_schedule: {
+        Row: { id: string; stream_id: string; title: string; starts_at: string; venue: string | null };
+        Insert: { id?: string; stream_id: string; title: string; starts_at: string; venue?: string | null };
+        Update: { title?: string; starts_at?: string; venue?: string | null };
+        Relationships: [];
+      };
       timetable_imports: {
         Row: { id: string; stream_id: string; effective_date: string; filename: string; previous_bounds: Json; new_ids: string[]; created_by: string; created_at: string; undone_at: string | null };
         Insert: never; Update: never; Relationships: [];
