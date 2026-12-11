@@ -102,7 +102,7 @@ function escapeXml(value: unknown) {
 }
 
 function svgText(text: string, x: number, y: number, options: { size?: number; weight?: number; anchor?: "start" | "middle" | "end" } = {}) {
-  return `<text x="${x}" y="${y}" text-anchor="${options.anchor ?? "middle"}" font-family="Georgia,'Times New Roman',serif" font-size="${options.size ?? 11}" font-weight="${options.weight ?? 400}" fill="#111">${escapeXml(text)}</text>`;
+  return `<text x="${x}" y="${y}" text-anchor="${options.anchor ?? "middle"}" font-family="'Times New Roman',Times,serif" font-size="${options.size ?? 11}" font-weight="${options.weight ?? 400}" fill="#111">${escapeXml(text)}</text>`;
 }
 
 export function timetableSvg(rows: TimetableOccurrence[], streamId: string, from: string, to: string) {
