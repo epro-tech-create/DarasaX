@@ -2,91 +2,171 @@ import PDFDocument from "pdfkit";
 import { getModule } from "@/data/mock";
 import type { TimetableOccurrence } from "@/lib/timetable-dates";
 
-const WIDTH = 1190;
-const PAD = 32;
-const GAP = 10;
-const HEADER_HEIGHT = 132;
-const DAY_HEADER_HEIGHT = 52;
-const CARD_HEIGHT = 134;
-const CARD_GAP = 8;
-const COLORS = ["#1787a8", "#5b68c7", "#208b72", "#d07d24", "#bb5577"];
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const WIDTH = 1510;
+const MARGIN = 35;
+const TABLE_WIDTH = WIDTH - MARGIN * 2;
+const TIME_WIDTH = 130;
+const DAY_WIDTH = (TABLE_WIDTH - TIME_WIDTH) / 5;
+const TITLE_HEIGHT = 64;
+const HEADER_HEIGHT = 42;
+const ROW_HEIGHT = 46;
+const FOOTER_HEIGHT = 31;
+const START_HOUR = 7;
+const END_HOUR = 21;
+const SLOT_COUNT = END_HOUR - START_HOUR;
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const BORDER = "#161616";
 
-function titleFor(row: TimetableOccurrence) {
-  const module = getModule(row.module_id);
-  return { name: module?.name ?? row.module_id, code: module?.code ?? row.module_id };
-}
+type ExportDay = { date: string; name: string; entries: TimetableOccurrence[] };
+type Block = { entry: TimetableOccurrence; first: number; last: number };
 
-function labelDate(date: string) {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
-    .format(new Date(`${date}T12:00:00Z`));
-}
-
-function grouped(rows: TimetableOccurrence[], from: string) {
+function daysFor(rows: TimetableOccurrence[], from: string): ExportDay[] {
   return Array.from({ length: 5 }, (_, index) => {
     const date = new Date(Date.parse(`${from}T12:00:00Z`) + index * 86400000).toISOString().slice(0, 10);
-    return { date, name: DAY_NAMES[new Date(`${date}T12:00:00Z`).getUTCDay()], rows: rows.filter((row) => row.session_date === date) };
+    return { date, name: DAY_NAMES[index], entries: rows.filter((row) => row.session_date === date) };
   });
 }
 
-function dimensions(rows: TimetableOccurrence[], from: string) {
-  const days = grouped(rows, from);
-  return { days, columnWidth: (WIDTH - PAD * 2 - GAP * 4) / 5, height: HEADER_HEIGHT + DAY_HEADER_HEIGHT + Math.max(1, ...days.map((day) => day.rows.length)) * (CARD_HEIGHT + CARD_GAP) + PAD };
+function moduleLabel(row: TimetableOccurrence) {
+  const module = getModule(row.module_id);
+  const name = module?.name ?? row.module_id;
+  const code = module?.code ?? row.module_id;
+  return `${name} (${code})`;
 }
 
-function xml(value: unknown) {
-  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+function timeSlot(hour: number) {
+  return `${String(hour).padStart(2, "0")}:00-${String(hour + 1).padStart(2, "0")}:00`;
 }
 
-function statusLabel(status: string) {
-  return status === "scheduled" ? "" : status.charAt(0).toUpperCase() + status.slice(1);
+function blockFor(entry: TimetableOccurrence): Block | null {
+  const start = Number(entry.start_time.slice(0, 2)) + Number(entry.start_time.slice(3, 5)) / 60;
+  const end = Number(entry.end_time.slice(0, 2)) + Number(entry.end_time.slice(3, 5)) / 60;
+  const first = Math.max(0, Math.floor(start - START_HOUR));
+  const last = Math.min(SLOT_COUNT, Math.ceil(end - START_HOUR));
+  return last > first ? { entry, first, last } : null;
+}
+
+function blocksFor(day: ExportDay) {
+  return day.entries.map(blockFor).filter((block): block is Block => block !== null)
+    .sort((a, b) => a.first - b.first || a.last - b.last || a.entry.start_time.localeCompare(b.entry.start_time));
+}
+
+function displayLines(entry: TimetableOccurrence) {
+  const status = entry.status === "scheduled" ? "" : entry.status.toUpperCase();
+  return [moduleLabel(entry), entry.lecturer, entry.room, status].filter(Boolean);
+}
+
+function wrapLine(text: string, maxCharacters = 43) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    if (!line) line = word;
+    else if (`${line} ${word}`.length <= maxCharacters) line += ` ${word}`;
+    else { lines.push(line); line = word; }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [""];
+}
+
+function entryLines(entry: TimetableOccurrence, height: number) {
+  const [title, lecturer, room, status] = displayLines(entry);
+  const titleLines = wrapLine(title, 42);
+  const lines = [
+    ...titleLines.map((text) => ({ text, strong: true })),
+    { text: lecturer, strong: false },
+    { text: room, strong: false },
+    ...(status ? [{ text: status, strong: true }] : []),
+  ];
+  const lineHeight = Math.min(14, (height - 8) / lines.length);
+  return { lines, lineHeight, fontSize: Math.max(7.5, Math.min(10.5, lineHeight - 1.5)) };
+}
+
+function generatedAt() {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Dar_es_Salaam", month: "2-digit", day: "2-digit", year: "2-digit",
+    hour: "numeric", minute: "2-digit", hour12: true,
+  }).format(new Date());
+}
+
+function dimensions() {
+  const tableTop = TITLE_HEIGHT;
+  const rowsTop = tableTop + HEADER_HEIGHT;
+  const footerY = rowsTop + SLOT_COUNT * ROW_HEIGHT;
+  return { tableTop, rowsTop, footerY, height: footerY + FOOTER_HEIGHT };
+}
+
+function escapeXml(value: unknown) {
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+
+function svgText(text: string, x: number, y: number, options: { size?: number; weight?: number; anchor?: "start" | "middle" | "end" } = {}) {
+  return `<text x="${x}" y="${y}" text-anchor="${options.anchor ?? "middle"}" font-family="Georgia,'Times New Roman',serif" font-size="${options.size ?? 11}" font-weight="${options.weight ?? 400}" fill="#111">${escapeXml(text)}</text>`;
 }
 
 export function timetableSvg(rows: TimetableOccurrence[], streamId: string, from: string, to: string) {
-  const { days, columnWidth, height } = dimensions(rows, from);
-  const chunks = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="2380" height="${Math.ceil(height * 2)}" viewBox="0 0 ${WIDTH} ${height}">`,
-    `<rect width="${WIDTH}" height="${height}" fill="#f4f7fb"/>`,
-    `<rect x="0" y="0" width="${WIDTH}" height="112" fill="#10243a"/>`,
-    `<text x="${PAD}" y="42" font-family="Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="2.2" fill="#90b6d8">DARASAX · CLASS TIMETABLE</text>`,
-    `<text x="${PAD}" y="80" font-family="Arial,sans-serif" font-size="27" font-weight="700" fill="#ffffff">${xml(streamId)}</text>`,
-    `<text x="${PAD}" y="101" font-family="Arial,sans-serif" font-size="13" fill="#c1d4e7">${xml(from)} — ${xml(to)} · East Africa Time</text>`,
-    `<text x="${WIDTH - PAD}" y="78" text-anchor="end" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#ffffff">${rows.length} ${rows.length === 1 ? "SESSION" : "SESSIONS"}</text>`,
+  const days = daysFor(rows, from);
+  const { tableTop, rowsTop, footerY, height } = dimensions();
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="3020" height="${height * 2}" viewBox="0 0 ${WIDTH} ${height}">`,
+    `<rect width="${WIDTH}" height="${height}" fill="#fff"/>`,
+    svgText(streamId, WIDTH / 2, 24, { size: 16, weight: 700 }),
+    svgText(`${from} - ${to} | EAT`, WIDTH / 2, 47, { size: 11 }),
   ];
-  const top = HEADER_HEIGHT;
+  const timeX = MARGIN;
+  const dayX = (index: number) => MARGIN + TIME_WIDTH + index * DAY_WIDTH;
+  const rowY = (index: number) => rowsTop + index * ROW_HEIGHT;
+
+  parts.push(`<rect x="${timeX}" y="${tableTop}" width="${TIME_WIDTH}" height="${HEADER_HEIGHT}" fill="#fff" stroke="${BORDER}" stroke-width="1.4"/>`);
   days.forEach((day, index) => {
-    const x = PAD + index * (columnWidth + GAP);
-    const color = COLORS[index];
-    chunks.push(`<rect x="${x}" y="${top}" width="${columnWidth}" height="${height - top - PAD}" rx="10" fill="#ffffff" stroke="#dce5ef"/>`);
-    chunks.push(`<path d="M${x + 10},${top} H${x + columnWidth - 10}" stroke="${color}" stroke-width="4"/>`);
-    chunks.push(`<text x="${x + 12}" y="${top + 23}" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#24364b">${day.name.toUpperCase()}</text>`);
-    chunks.push(`<text x="${x + 12}" y="${top + 41}" font-family="Arial,sans-serif" font-size="11" fill="#738398">${labelDate(day.date)} · ${day.rows.length} ${day.rows.length === 1 ? "class" : "classes"}</text>`);
-    if (!day.rows.length) {
-      chunks.push(`<text x="${x + columnWidth / 2}" y="${top + DAY_HEADER_HEIGHT + 35}" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#9aa8b8">No sessions</text>`);
-    }
-    day.rows.forEach((row, rowIndex) => {
-      const cy = top + DAY_HEADER_HEIGHT + rowIndex * (CARD_HEIGHT + CARD_GAP);
-      const { name, code } = titleFor(row);
-      const status = statusLabel(row.status);
-      chunks.push(`<rect x="${x + 8}" y="${cy}" width="${columnWidth - 16}" height="${CARD_HEIGHT}" rx="8" fill="#f8fafc" stroke="#e4ebf2"/>`);
-      chunks.push(`<rect x="${x + 8}" y="${cy}" width="4" height="${CARD_HEIGHT}" rx="2" fill="${color}"/>`);
-      chunks.push(`<text x="${x + 21}" y="${cy + 23}" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#167293">${xml(row.start_time.slice(0, 5))} – ${xml(row.end_time.slice(0, 5))}</text>`);
-      chunks.push(`<text x="${x + 21}" y="${cy + 47}" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#26384c">${xml(name.slice(0, 34))}</text>`);
-      chunks.push(`<text x="${x + 21}" y="${cy + 65}" font-family="Arial,sans-serif" font-size="10" fill="#607286">${xml(code)}</text>`);
-      chunks.push(`<text x="${x + 21}" y="${cy + 87}" font-family="Arial,sans-serif" font-size="10" fill="#4f6073">${xml(row.room.slice(0, 34))}</text>`);
-      chunks.push(`<text x="${x + 21}" y="${cy + 104}" font-family="Arial,sans-serif" font-size="10" fill="#738398">${xml(row.lecturer.slice(0, 34))}</text>`);
-      if (status) {
-        chunks.push(`<rect x="${x + 21}" y="${cy + 112}" width="${Math.max(56, status.length * 6 + 16)}" height="15" rx="7" fill="#fff0d9"/>`);
-        chunks.push(`<text x="${x + 29}" y="${cy + 123}" font-family="Arial,sans-serif" font-size="8" font-weight="700" fill="#94601c">${xml(status.toUpperCase())}</text>`);
-      }
-    });
+    const x = dayX(index);
+    parts.push(`<rect x="${x}" y="${tableTop}" width="${DAY_WIDTH}" height="${HEADER_HEIGHT}" fill="#fff" stroke="${BORDER}" stroke-width="1.4"/>`);
+    parts.push(svgText(day.name, x + DAY_WIDTH / 2, tableTop + 27, { size: 14, weight: 700 }));
   });
-  chunks.push(`<text x="${PAD}" y="${height - 15}" font-family="Arial,sans-serif" font-size="9" fill="#8795a5">Exported from DarasaX · Times shown in EAT (UTC+3)</text></svg>`);
-  return chunks.join("");
+
+  for (let slot = 0; slot < SLOT_COUNT; slot++) {
+    const y = rowY(slot);
+    parts.push(`<rect x="${timeX}" y="${y}" width="${TIME_WIDTH}" height="${ROW_HEIGHT}" fill="#fff" stroke="${BORDER}" stroke-width="1.3"/>`);
+    parts.push(svgText(timeSlot(START_HOUR + slot), timeX + TIME_WIDTH / 2, y + 28, { size: 11, weight: 700 }));
+  }
+
+  days.forEach((day, index) => {
+    const x = dayX(index);
+    const blocks = blocksFor(day);
+    const occupied = new Set<number>();
+    for (const block of blocks) {
+      const y = rowY(block.first);
+      const height = (block.last - block.first) * ROW_HEIGHT;
+      const entry = block.entry;
+      parts.push(`<rect x="${x}" y="${y}" width="${DAY_WIDTH}" height="${height}" fill="#fff" stroke="${BORDER}" stroke-width="1.35"/>`);
+      const content = entryLines(entry, height);
+      const total = content.lines.length * content.lineHeight;
+      let textY = y + (height - total) / 2 + content.lineHeight * 0.78;
+      for (const line of content.lines) {
+        parts.push(svgText(line.text, x + DAY_WIDTH / 2, textY, { size: content.fontSize, weight: line.strong ? 700 : 400 }));
+        textY += content.lineHeight;
+      }
+      for (let slot = block.first; slot < block.last; slot++) occupied.add(slot);
+    }
+    for (let slot = 0; slot < SLOT_COUNT; slot++) {
+      if (occupied.has(slot)) continue;
+      const y = rowY(slot);
+      parts.push(`<rect x="${x}" y="${y}" width="${DAY_WIDTH}" height="${ROW_HEIGHT}" fill="#fff" stroke="${BORDER}" stroke-width="1.3"/>`);
+      const marker = START_HOUR + slot >= 19 ? "-x-" : "---";
+      parts.push(svgText(marker, x + DAY_WIDTH / 2, y + 28, { size: 11 }));
+    }
+  });
+
+  parts.push(`<rect x="${MARGIN}" y="${footerY}" width="${TABLE_WIDTH}" height="${FOOTER_HEIGHT}" fill="#fff" stroke="${BORDER}" stroke-width="1.3"/>`);
+  parts.push(svgText(`Timetable generated on ${generatedAt()}`, WIDTH / 2, footerY + 21, { size: 11 }));
+  parts.push("</svg>");
+  return parts.join("");
 }
 
 export async function timetablePdf(rows: TimetableOccurrence[], streamId: string, from: string, to: string) {
-  const { days, columnWidth, height } = dimensions(rows, from);
+  const days = daysFor(rows, from);
+  const { tableTop, rowsTop, footerY, height } = dimensions();
   const chunks: Buffer[] = [];
   const doc = new PDFDocument({ size: [WIDTH, height], margin: 0, compress: true,
     info: { Title: `${streamId} timetable`, Author: "DarasaX", Subject: `${from} to ${to}` } });
@@ -95,41 +175,58 @@ export async function timetablePdf(rows: TimetableOccurrence[], streamId: string
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
   });
-  doc.rect(0, 0, WIDTH, height).fill("#f4f7fb");
-  doc.rect(0, 0, WIDTH, 112).fill("#10243a");
-  doc.font("Helvetica-Bold").fontSize(13).fillColor("#90b6d8").text("DARASAX - CLASS TIMETABLE", PAD, 23, { characterSpacing: 1.6 });
-  doc.fontSize(27).fillColor("#ffffff").text(streamId, PAD, 44, { width: WIDTH - PAD * 2 - 170, ellipsis: true });
-  doc.font("Helvetica").fontSize(13).fillColor("#c1d4e7").text(`${from} - ${to} | East Africa Time`, PAD, 80);
-  doc.font("Helvetica-Bold").fontSize(14).fillColor("#ffffff").text(`${rows.length} ${rows.length === 1 ? "SESSION" : "SESSIONS"}`, WIDTH - 190, 53, { width: 158, align: "right" });
-  const top = HEADER_HEIGHT;
+  const line = (x: number, y: number, w: number, h: number) => doc.rect(x, y, w, h).lineWidth(1).strokeColor(BORDER).stroke();
+  const text = (value: string, x: number, y: number, w: number, h: number, options: { size?: number; bold?: boolean } = {}) => {
+    const size = options.size ?? 11;
+    doc.font(options.bold ? "Times-Bold" : "Times-Roman").fontSize(size).fillColor("#111")
+      .text(value, x + 3, y + (h - size) / 2, { width: w - 6, height: h - 4, align: "center", lineBreak: false, ellipsis: true });
+  };
+  const timeX = MARGIN;
+  const dayX = (index: number) => MARGIN + TIME_WIDTH + index * DAY_WIDTH;
+  const rowY = (index: number) => rowsTop + index * ROW_HEIGHT;
+
+  doc.rect(0, 0, WIDTH, height).fill("#fff");
+  text(streamId, MARGIN, 2, TABLE_WIDTH, 28, { size: 16, bold: true });
+  text(`${from} - ${to} | EAT`, MARGIN, 27, TABLE_WIDTH, 27, { size: 11 });
+  line(timeX, tableTop, TIME_WIDTH, HEADER_HEIGHT);
   days.forEach((day, index) => {
-    const x = PAD + index * (columnWidth + GAP);
-    const color = COLORS[index];
-    doc.roundedRect(x, top, columnWidth, height - top - PAD, 10).fillAndStroke("#ffffff", "#dce5ef");
-    doc.moveTo(x + 10, top + 2).lineTo(x + columnWidth - 10, top + 2).lineWidth(4).stroke(color);
-    doc.font("Helvetica-Bold").fontSize(13).fillColor("#24364b").text(day.name.toUpperCase(), x + 12, top + 12);
-    doc.font("Helvetica").fontSize(11).fillColor("#738398").text(`${labelDate(day.date)} · ${day.rows.length} ${day.rows.length === 1 ? "class" : "classes"}`, x + 12, top + 29);
-    if (!day.rows.length) {
-      doc.fontSize(11).fillColor("#9aa8b8").text("No sessions", x + 12, top + DAY_HEADER_HEIGHT + 20, { width: columnWidth - 24, align: "center" });
-    }
-    day.rows.forEach((row, rowIndex) => {
-      const cy = top + DAY_HEADER_HEIGHT + rowIndex * (CARD_HEIGHT + CARD_GAP);
-      const { name, code } = titleFor(row);
-      const status = statusLabel(row.status);
-      doc.roundedRect(x + 8, cy, columnWidth - 16, CARD_HEIGHT, 8).fillAndStroke("#f8fafc", "#e4ebf2");
-      doc.roundedRect(x + 8, cy, 4, CARD_HEIGHT, 2).fill(color);
-      doc.font("Helvetica-Bold").fontSize(15).fillColor("#167293").text(`${row.start_time.slice(0, 5)} - ${row.end_time.slice(0, 5)}`, x + 21, cy + 12, { width: columnWidth - 42, ellipsis: true });
-      doc.fontSize(12).fillColor("#26384c").text(name, x + 21, cy + 36, { width: columnWidth - 42, height: 30, ellipsis: true });
-      doc.font("Helvetica").fontSize(10).fillColor("#607286").text(code, x + 21, cy + 66, { width: columnWidth - 42, ellipsis: true });
-      doc.fillColor("#4f6073").text(row.room, x + 21, cy + 87, { width: columnWidth - 42, ellipsis: true });
-      doc.fillColor("#738398").text(row.lecturer, x + 21, cy + 104, { width: columnWidth - 42, ellipsis: true });
-      if (status) {
-        doc.roundedRect(x + 21, cy + 112, Math.max(56, status.length * 6 + 16), 15, 7).fill("#fff0d9");
-        doc.font("Helvetica-Bold").fontSize(8).fillColor("#94601c").text(status.toUpperCase(), x + 29, cy + 115);
-      }
-    });
+    const x = dayX(index);
+    line(x, tableTop, DAY_WIDTH, HEADER_HEIGHT);
+    text(day.name, x, tableTop, DAY_WIDTH, HEADER_HEIGHT, { size: 14, bold: true });
   });
-  doc.font("Helvetica").fontSize(9).fillColor("#8795a5").text("Exported from DarasaX | Times shown in EAT (UTC+3)", PAD, height - 25);
+
+  for (let slot = 0; slot < SLOT_COUNT; slot++) {
+    const y = rowY(slot);
+    line(timeX, y, TIME_WIDTH, ROW_HEIGHT);
+    text(timeSlot(START_HOUR + slot), timeX, y, TIME_WIDTH, ROW_HEIGHT, { size: 11, bold: true });
+  }
+  days.forEach((day, index) => {
+    const x = dayX(index);
+    const blocks = blocksFor(day);
+    const occupied = new Set<number>();
+    for (const block of blocks) {
+      const y = rowY(block.first);
+      const cellHeight = (block.last - block.first) * ROW_HEIGHT;
+      line(x, y, DAY_WIDTH, cellHeight);
+      const content = entryLines(block.entry, cellHeight);
+      const total = content.lines.length * content.lineHeight;
+      let textY = y + (cellHeight - total) / 2;
+      for (const item of content.lines) {
+        doc.font(item.strong ? "Times-Bold" : "Times-Roman").fontSize(content.fontSize).fillColor("#111")
+          .text(item.text, x + 3, textY, { width: DAY_WIDTH - 6, height: content.lineHeight, align: "center", lineBreak: false, ellipsis: true });
+        textY += content.lineHeight;
+      }
+      for (let slot = block.first; slot < block.last; slot++) occupied.add(slot);
+    }
+    for (let slot = 0; slot < SLOT_COUNT; slot++) {
+      if (occupied.has(slot)) continue;
+      const y = rowY(slot);
+      line(x, y, DAY_WIDTH, ROW_HEIGHT);
+      text(START_HOUR + slot >= 19 ? "-x-" : "---", x, y, DAY_WIDTH, ROW_HEIGHT);
+    }
+  });
+  line(MARGIN, footerY, TABLE_WIDTH, FOOTER_HEIGHT);
+  text(`Timetable generated on ${generatedAt()}`, MARGIN, footerY, TABLE_WIDTH, FOOTER_HEIGHT, { size: 11 });
   doc.end();
   return complete;
 }
