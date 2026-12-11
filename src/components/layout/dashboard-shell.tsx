@@ -9,6 +9,7 @@ import { NotificationPanel } from "@/components/layout/notification-panel";
 import { SearchCommand } from "@/components/layout/search-command";
 import { usePathname } from "next/navigation";
 import { ChatLauncher } from "@/components/messages/chat-launcher";
+import { BackNavigation } from "@/components/layout/back-navigation";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const translateUI = useTranslate();
@@ -32,7 +33,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           onOpenNotifications={() => setNotificationsOpen(true)}
         />
         <main className="flex-1 px-4 pb-28 pt-5 sm:px-5 lg:pb-7 lg:pt-6">
-          <div className="mx-auto w-full max-w-7xl">{translateUI(children)}</div>
+          <div className="mx-auto w-full max-w-7xl">
+            <BackNavigation />
+            {translateUI(children)}
+          </div>
         </main>
       </div>
       <MobileNavigation />

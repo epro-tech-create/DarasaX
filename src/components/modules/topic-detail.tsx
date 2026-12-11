@@ -85,13 +85,6 @@ export function TopicDetail({ crClassId }: { crClassId?: string | null }) {
   return (
     <div className="space-y-6">
       <div>
-        <Link
-          href={`${learningPrefix}/modules/${courseModule.id}`}
-          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground transition hover:text-primary"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {translateUI("Back to ")}{courseModule.name}
-        </Link>
         <PageHeader
           title={`Topic ${String(topic.number).padStart(2, "0")} — ${topic.title}`}
           description={translateUI(`${courseModule.code} · ${courseModule.lecturer}`)}

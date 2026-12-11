@@ -25,6 +25,7 @@ import { NotificationPanel } from "@/components/layout/notification-panel";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { StaffPageMotion } from "@/components/staff/staff-page-motion";
 import { ChatLauncher } from "@/components/messages/chat-launcher";
+import { BackNavigation } from "@/components/layout/back-navigation";
 
 import { useNotifications } from "@/lib/notifications-store";
 import { MoreMenu } from "@/components/layout/more-menu";
@@ -251,6 +252,7 @@ export function StaffShell({
 
         <main className="gradient-mesh flex-1 px-4 pb-28 pt-5 sm:px-5 lg:pb-10 lg:pt-6">
           <div className="mx-auto w-full max-w-7xl">
+            <BackNavigation />
             <StaffPageMotion>{translateUI(children)}</StaffPageMotion>
           </div>
         </main>
