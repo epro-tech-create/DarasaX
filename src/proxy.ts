@@ -70,6 +70,7 @@ async function authorizeRequest(request: NextRequest) {
   // This endpoint verifies the session and database permissions itself.
   if (pathname === "/api/material-files") return NextResponse.next();
   if (pathname === "/api/timetable-import") return NextResponse.next();
+  if (pathname === "/api/timetable-export") return NextResponse.next();
   if (pathname === "/api/students/export") return NextResponse.next();
   if (pathname === "/api/admin-security") return NextResponse.next();
   if (pathname === "/api/site-visits") return NextResponse.next();

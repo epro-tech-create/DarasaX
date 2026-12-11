@@ -16,7 +16,7 @@ export default function ClassRepTimetablePage() {
   const [editing, setEditing] = useState<TimetableEntry | null | undefined>(undefined);
   if (!session?.streamId) return <p role="status">{translateUI("Loading your class timetable…")}</p>;
   return <>
-    <TimetableView lockedStream={session.streamId} onEdit={setEditing}
+    <TimetableView lockedStream={session.streamId} onEdit={setEditing} allowExport
       actions={<><ImportTimetableButton streamId={session.streamId} /><Button size="sm" onClick={() => setEditing(null)}><Plus className="h-4 w-4" />Add session</Button></>} />
     {editing !== undefined && <SessionModal key={editing?.id ?? "new"} entry={editing} streamId={session.streamId} onClose={() => setEditing(undefined)} />}
   </>;

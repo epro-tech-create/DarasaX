@@ -11,7 +11,7 @@ export default function AdminTimetablePage() {
         title={translateUI("Timetable")}
         description={translateUI("Add, edit, or delete sessions for any stream. Students see updates right away.")}
       />
-      <TimetableEditor />
+      <TimetableEditor allowExport />
     </div>
   );
 }
