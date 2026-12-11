@@ -6,6 +6,9 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslate } from "@/components/providers/language-provider";
 
 function parentPath(pathname: string) {
+  const topicPage = pathname.match(/^(.*\/modules\/[^/]+)\/topics\/[^/]+\/?$/);
+  if (topicPage) return topicPage[1];
+
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length < 2) return null;
   return `/${segments.slice(0, -1).join("/")}`;
